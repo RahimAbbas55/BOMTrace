@@ -19,4 +19,21 @@ const getOne = asyncHandler(async (req, res) => {
   res.json({ item });
 });
 
-module.exports = { list, getOne };
+const create = asyncHandler(async (req, res) => {
+  const id = await itemModel.create(req.db, { createdBy: req.user.id, ...req.valid.body });
+  await req.db.commit();
+
+  const item = await itemModel.findById(req.db, id);
+  res.status(201).json({ item });
+});
+
+const update = asyncHandler(async (req, res) => {
+  const { id } = req.valid.params;
+  await itemModel.update(req.db, id, req.valid.body);
+  await req.db.commit();
+
+  const item = await itemModel.findById(req.db, id);
+  res.json({ item });
+});
+
+module.exports = { list, getOne, create, update };

@@ -62,4 +62,31 @@ async function findById(conn, id) {
   return row ? { ...toItem(row), createdBy: row.CREATED_BY } : null;
 }
 
-module.exports = { list, findById };
+// the package checks the rules and raises ORA-200xx errors, the error handler maps them to HTTP
+async function create(conn, { createdBy, itemNumber, name, itemType, description, uom }) {
+  const result = await conn.execute(
+    'BEGIN :id := plm_pkg.create_item(:createdBy, :itemNumber, :name, :itemType, :description, :uom); END;',
+    {
+      id: { dir: oracledb.BIND_OUT, type: oracledb.NUMBER },
+      createdBy,
+      itemNumber,
+      name,
+      itemType,
+      description: description ?? null,
+      uom: uom ?? null,
+    }
+  );
+  return result.outBinds.id;
+}
+
+// a null argument keeps the current value
+async function update(conn, id, { name, description, uom }) {
+  await conn.execute('BEGIN plm_pkg.update_item(:id, :name, :description, :uom); END;', {
+    id,
+    name: name ?? null,
+    description: description ?? null,
+    uom: uom ?? null,
+  });
+}
+
+module.exports = { list, findById, create, update };
