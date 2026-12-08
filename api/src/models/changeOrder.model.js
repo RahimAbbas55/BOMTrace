@@ -98,4 +98,38 @@ async function findApprovals(conn, id) {
   }));
 }
 
-module.exports = { list, findById, findLines, findApprovals };
+// the package numbers the change order, checks the creator and starts it as a DRAFT
+async function create(conn, { createdBy, title, description }) {
+  const result = await conn.execute(
+    'BEGIN :id := plm_pkg.create_change_order(:createdBy, :title, :description); END;',
+    {
+      id: { dir: oracledb.BIND_OUT, type: oracledb.NUMBER },
+      createdBy,
+      title,
+      description: description ?? null,
+    }
+  );
+  return result.outBinds.id;
+}
+
+// the package validates the line for its type and records the old value itself
+async function addLine(conn, id, { itemId, changeType, newValue, relatedItemId }) {
+  const result = await conn.execute(
+    'BEGIN :lineId := plm_pkg.add_co_item(:id, :itemId, :changeType, :newValue, :relatedItemId); END;',
+    {
+      lineId: { dir: oracledb.BIND_OUT, type: oracledb.NUMBER },
+      id,
+      itemId,
+      changeType,
+      newValue: newValue === undefined ? null : String(newValue),
+      relatedItemId: relatedItemId ?? null,
+    }
+  );
+  return result.outBinds.lineId;
+}
+
+async function submit(conn, id) {
+  await conn.execute('BEGIN plm_pkg.submit_change_order(:id); END;', { id });
+}
+
+module.exports = { list, findById, findLines, findApprovals, create, addLine, submit };

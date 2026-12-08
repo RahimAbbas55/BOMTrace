@@ -5,7 +5,7 @@ const validate = require('../middlewares/validate');
 const dbSession = require('../middlewares/dbSession');
 const auditUser = require('../middlewares/auditUser');
 const { idParam } = require('../validators/item.schemas');
-const { createBomLine } = require('../validators/bom.schemas');
+const { createBomLine } = require('../validators/bom.schema');
 
 const router = express.Router();
 
