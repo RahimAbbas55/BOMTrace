@@ -46,4 +46,46 @@ async function whereUsed(conn, itemId) {
   }));
 }
 
-module.exports = { explode, whereUsed };
+// the package checks cycles, duplicates, obsolete items and quantities
+async function createLine(conn, { parentItemId, childItemId, quantity }) {
+  const result = await conn.execute(
+    'BEGIN :id := plm_pkg.add_bom_line(:parent, :child, :qty); END;',
+    {
+      id: { dir: oracledb.BIND_OUT, type: oracledb.NUMBER },
+      parent: parentItemId,
+      child: childItemId,
+      qty: quantity,
+    }
+  );
+  return result.outBinds.id;
+}
+
+async function removeLine(conn, id) {
+  await conn.execute('BEGIN plm_pkg.remove_bom_line(:id); END;', { id });
+}
+
+async function findLine(conn, id) {
+  const result = await conn.execute(
+    `SELECT b.bom_line_id, b.parent_item_id, p.item_number AS parent_number,
+            b.child_item_id, c.item_number AS child_number, b.quantity
+     FROM bom_lines b
+     JOIN items p ON p.item_id = b.parent_item_id
+     JOIN items c ON c.item_id = b.child_item_id
+     WHERE b.bom_line_id = :id`,
+    { id },
+    asObjects
+  );
+  const row = result.rows[0];
+  return row
+    ? {
+        id: row.BOM_LINE_ID,
+        parentItemId: row.PARENT_ITEM_ID,
+        parentItemNumber: row.PARENT_NUMBER,
+        childItemId: row.CHILD_ITEM_ID,
+        childItemNumber: row.CHILD_NUMBER,
+        quantity: row.QUANTITY,
+      }
+    : null;
+}
+
+module.exports = { explode, whereUsed, createLine, removeLine, findLine };

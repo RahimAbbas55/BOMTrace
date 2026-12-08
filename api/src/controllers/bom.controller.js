@@ -15,4 +15,19 @@ const getWhereUsed = asyncHandler(async (req, res) => {
   res.json({ itemId: id, parents });
 });
 
-module.exports = { getBom, getWhereUsed };
+const createLine = asyncHandler(async (req, res) => {
+  const id = await bomModel.createLine(req.db, req.valid.body);
+  await req.db.commit();
+
+  const line = await bomModel.findLine(req.db, id);
+  res.status(201).json({ line });
+});
+
+const removeLine = asyncHandler(async (req, res) => {
+  await bomModel.removeLine(req.db, req.valid.params.id);
+  await req.db.commit();
+
+  res.status(204).end();
+});
+
+module.exports = { getBom, getWhereUsed, createLine, removeLine };

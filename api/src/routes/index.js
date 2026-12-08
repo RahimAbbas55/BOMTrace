@@ -2,6 +2,7 @@ const express = require('express');
 const healthRoutes = require('./health.routes');
 const authRoutes = require('./auth.router')
 const itemRoutes = require('./item.routes');
+const bomLineRoutes = require('./bomLine.routes');
 // Initialize the router
 const router = express.Router();
 
@@ -9,5 +10,6 @@ const router = express.Router();
 router.use('/health' , healthRoutes);
 router.use('/auth', authRoutes);
 router.use('/items', itemRoutes);
+router.use('/bom-lines', bomLineRoutes);
 // Exporting routes
 module.exports = router;
