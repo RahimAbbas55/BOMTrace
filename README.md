@@ -113,7 +113,7 @@ Demo logins (public demo credentials, only for the seeded database):
 | 1 | Oracle Cloud account, Autonomous DB, working Node connection | Done |
 | 2 | Schema, constraints, indexes, seed data, `explode_bom`, `where_used` | Done |
 | 3 to 4 | Complete PL/SQL layer: BOM editing, change order workflow, implement, impact report, items, audit triggers, tests | Done |
-| 5 to 6 | Express API, JWT auth, role middleware, API tests | Next |
+| 5 to 6 | Express API, JWT auth, role middleware, API tests | Done |
 | 7 to 8 | React UI | Planned |
 | 9 | Docker, GitHub Actions, deployment to OCI | Planned |
 | 10 | README polish, architecture diagram, demo video | Planned |
@@ -146,27 +146,49 @@ Demo logins (public demo credentials, only for the seeded database):
 
 ### Next up
 
-**Day 5 to 6: REST API and auth**
-- [ ] JWT login and registration, role middleware for `ENGINEER` and `APPROVER`
-- [ ] Middleware that sets the acting user for the audit trail on every request
-- [ ] Map `ORA-200xx` errors to HTTP statuses using the error code reference
-- [ ] Items, BOM, change order and impact endpoints, each calling a model that calls `PLM_PKG`
-- [ ] Input validation, Helmet and rate limiting on the auth routes
-- [ ] Jest and Supertest tests for auth, roles and the full change order flow
+**Day 7 to 8: React UI**
+- [ ] Vite app with login, protected routes and an API client
+- [ ] Items list with search and status filter
+- [ ] Item detail with the BOM tree and where-used table
+- [ ] Change order list and detail with impact report and role-based action buttons
+- [ ] New change order form with an item picker
+- [ ] Loading and error states, status badges, tooltips on disabled buttons
 
-**After that:** React UI (Day 7 to 8), Docker and CI/CD (Day 9), polish and demo video (Day 10).
+**After that:** Docker and CI/CD (Day 9), polish and demo video (Day 10).
 
-## Planned API
+## API
 
-Base path `/api`. Only the health endpoint exists today.
+Base path `/api`. Every endpoint except health, register and login needs `Authorization: Bearer <token>`. Request bodies and responses are JSON. Errors look like `{ "status": "error", "message": "..." }`, and the status codes come from [docs/error-codes.md](docs/error-codes.md). A ready-made set of requests is in [docs/api.http](docs/api.http).
 
-| Area | Endpoints |
-|---|---|
-| Health | `GET /health` (implemented) |
-| Auth | `POST /auth/register`, `POST /auth/login` |
-| Items | `GET /items`, `GET /items/:id`, `POST /items`, `PATCH /items/:id`, `GET /items/:id/bom`, `GET /items/:id/where-used` |
-| BOM | `POST /bom-lines`, `DELETE /bom-lines/:id` |
-| Change orders | `GET /change-orders`, `GET /change-orders/:id`, `POST /change-orders`, `POST /change-orders/:id/items`, `POST /change-orders/:id/submit`, `POST /change-orders/:id/approve`, `POST /change-orders/:id/reject`, `POST /change-orders/:id/implement`, `GET /change-orders/:id/impact` |
+| Area | Method and path | Who | What it does |
+|---|---|---|---|
+| Health | `GET /health` | Anyone | API and database status |
+| Auth | `POST /auth/register` | Anyone | Creates an `ENGINEER`, returns a token |
+| Auth | `POST /auth/login` | Anyone | Returns the user and a token |
+| Auth | `GET /auth/me` | Any user | The current user, read from the database |
+| Items | `GET /items` | Any user | Search, status filter and paging |
+| Items | `GET /items/:id` | Any user | One item |
+| Items | `POST /items` | Any user | Creates a `PROTOTYPE` item |
+| Items | `PATCH /items/:id` | Any user | Edits name, description or unit |
+| Items | `GET /items/:id/bom` | Any user | Exploded BOM with rolled-up quantities |
+| Items | `GET /items/:id/where-used` | Any user | Every assembly that contains the item |
+| BOM | `POST /bom-lines` | Any user | Adds a component, rejects cycles |
+| BOM | `DELETE /bom-lines/:id` | Any user | Removes a component |
+| Change orders | `GET /change-orders` | Any user | List with status filter and paging |
+| Change orders | `GET /change-orders/:id` | Any user | Header, lines and approvals |
+| Change orders | `GET /change-orders/:id/impact` | Any user | Assemblies affected by each line |
+| Change orders | `POST /change-orders` | Any user | Creates a draft |
+| Change orders | `POST /change-orders/:id/items` | Any user | Adds a line to a draft |
+| Change orders | `POST /change-orders/:id/submit` | Any user | Draft to submitted |
+| Change orders | `POST /change-orders/:id/approve` | Approver | Submitted to approved |
+| Change orders | `POST /change-orders/:id/reject` | Approver | Submitted to rejected, comment required |
+| Change orders | `POST /change-orders/:id/implement` | Approver | Applies an approved change order to the BOM |
+
+Design notes:
+- The API validates input and maps errors. The business rules live in the PL/SQL package, so a request that breaks a rule is refused by the database with a clear message.
+- Registration always creates an engineer. Approvers are managed in the database.
+- Every write sets the acting user on the request's database connection, so the audit log names the person who made the change.
+- Auth routes are rate limited, and responses carry Helmet security headers.
 
 ## Project structure
 
@@ -227,12 +249,15 @@ To rebuild the database from scratch, run `db/schema/99_reset.sql` (it drops all
 
 ## Testing
 
-The PL/SQL layer has one test file per feature in `db/tests/`, plus an end-to-end workflow test. Each file prints `PASS` or `FAIL` lines and rolls back everything it did.
+The API has unit tests that mock the database and integration tests that run against it:
 
 ```bash
 cd api
-npm run test:db
+npm test            # everything, including the integration tests
+npm run test:unit   # no database needed
 ```
+
+The last full run passed all 198 tests in 27 files.
 
 The runner executes every file, prints the pass count per file, and exits with a non-zero code if any check fails, so it can run in CI. Run it against a database that only holds the seed data, because some tests rely on the seeded change orders and quantities. The numbers here are the real ones from the last run: 9 files, 117 checks.
 

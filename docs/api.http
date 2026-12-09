@@ -1,0 +1,124 @@
+### BOMTrace API requests, for the REST Client extension in VS Code.
+### Start the API with npm run dev, then click "Send Request" above any request.
+### Change itemId and coId below to real ids, GET /items and GET /change-orders list them.
+
+@baseUrl = http://localhost:3000/api
+@itemId = 1
+@coId = 1
+@lineId = 1
+
+### Health
+GET {{baseUrl}}/health
+
+### Log in as the demo engineer
+# @name loginEngineer
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{ "email": "engineer@bomtrace.dev", "password": "BomTrace-Eng-2026" }
+
+### Log in as the demo approver
+# @name loginApprover
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{ "email": "approver@bomtrace.dev", "password": "BomTrace-App-2026" }
+
+### Register a new user, always an ENGINEER
+POST {{baseUrl}}/auth/register
+Content-Type: application/json
+
+{ "email": "someone@example.test", "password": "a-long-enough-password" }
+
+### Current user
+GET {{baseUrl}}/auth/me
+Authorization: Bearer {{loginEngineer.response.body.$.token}}
+
+### Items, with search, status and paging
+GET {{baseUrl}}/items?search=bolt&status=ACTIVE&page=1&pageSize=20
+Authorization: Bearer {{loginEngineer.response.body.$.token}}
+
+### One item
+GET {{baseUrl}}/items/{{itemId}}
+Authorization: Bearer {{loginEngineer.response.body.$.token}}
+
+### Create an item, it starts as a PROTOTYPE
+POST {{baseUrl}}/items
+Authorization: Bearer {{loginEngineer.response.body.$.token}}
+Content-Type: application/json
+
+{ "itemNumber": "EB-3100", "name": "Bell", "itemType": "BUY", "description": "Handlebar bell" }
+
+### Update an item, every field is optional
+PATCH {{baseUrl}}/items/{{itemId}}
+Authorization: Bearer {{loginEngineer.response.body.$.token}}
+Content-Type: application/json
+
+{ "description": "New description" }
+
+### Exploded BOM
+GET {{baseUrl}}/items/{{itemId}}/bom
+Authorization: Bearer {{loginEngineer.response.body.$.token}}
+
+### Where used
+GET {{baseUrl}}/items/{{itemId}}/where-used
+Authorization: Bearer {{loginEngineer.response.body.$.token}}
+
+### Add a BOM line, the package rejects cycles and duplicates
+POST {{baseUrl}}/bom-lines
+Authorization: Bearer {{loginEngineer.response.body.$.token}}
+Content-Type: application/json
+
+{ "parentItemId": 2, "childItemId": 3, "quantity": 2 }
+
+### Remove a BOM line
+DELETE {{baseUrl}}/bom-lines/{{lineId}}
+Authorization: Bearer {{loginEngineer.response.body.$.token}}
+
+### Change orders, filtered by status
+GET {{baseUrl}}/change-orders?status=SUBMITTED
+Authorization: Bearer {{loginEngineer.response.body.$.token}}
+
+### One change order with lines and approvals
+GET {{baseUrl}}/change-orders/{{coId}}
+Authorization: Bearer {{loginEngineer.response.body.$.token}}
+
+### Impact report
+GET {{baseUrl}}/change-orders/{{coId}}/impact
+Authorization: Bearer {{loginEngineer.response.body.$.token}}
+
+### Create a change order
+POST {{baseUrl}}/change-orders
+Authorization: Bearer {{loginEngineer.response.body.$.token}}
+Content-Type: application/json
+
+{ "title": "Brake upgrade", "description": "More pads" }
+
+### Add a line, newValue is a quantity or a status name
+POST {{baseUrl}}/change-orders/{{coId}}/items
+Authorization: Bearer {{loginEngineer.response.body.$.token}}
+Content-Type: application/json
+
+{ "itemId": 2, "changeType": "ADD_COMPONENT", "newValue": 2, "relatedItemId": 3 }
+
+### Submit
+POST {{baseUrl}}/change-orders/{{coId}}/submit
+Authorization: Bearer {{loginEngineer.response.body.$.token}}
+
+### Approve, approvers only
+POST {{baseUrl}}/change-orders/{{coId}}/approve
+Authorization: Bearer {{loginApprover.response.body.$.token}}
+Content-Type: application/json
+
+{ "comments": "Looks good" }
+
+### Reject, approvers only, a comment is required
+POST {{baseUrl}}/change-orders/{{coId}}/reject
+Authorization: Bearer {{loginApprover.response.body.$.token}}
+Content-Type: application/json
+
+{ "comments": "Too risky" }
+
+### Implement, approvers only
+POST {{baseUrl}}/change-orders/{{coId}}/implement
+Authorization: Bearer {{loginApprover.response.body.$.token}}
