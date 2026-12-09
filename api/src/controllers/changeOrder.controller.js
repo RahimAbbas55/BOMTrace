@@ -53,4 +53,36 @@ const submit = asyncHandler(async (req, res) => {
   res.json({ changeOrder: await loadDetail(req.db, id) });
 });
 
-module.exports = { list, getOne, create, addLine, submit };
+// the deciding user is always the one in the token
+const approve = asyncHandler(async (req, res) => {
+  const { id } = req.valid.params;
+  await changeOrderModel.approve(req.db, id, req.user.id, req.valid.body.comments);
+  await req.db.commit();
+
+  res.json({ changeOrder: await loadDetail(req.db, id) });
+});
+
+const reject = asyncHandler(async (req, res) => {
+  const { id } = req.valid.params;
+  await changeOrderModel.reject(req.db, id, req.user.id, req.valid.body.comments);
+  await req.db.commit();
+
+  res.json({ changeOrder: await loadDetail(req.db, id) });
+});
+
+const implement = asyncHandler(async (req, res) => {
+  const { id } = req.valid.params;
+  await changeOrderModel.implement(req.db, id, req.user.id);
+  await req.db.commit();
+
+  res.json({ changeOrder: await loadDetail(req.db, id) });
+});
+
+const impact = asyncHandler(async (req, res) => {
+  const { id } = req.valid.params;
+  const lines = await changeOrderModel.impact(req.db, id);
+
+  res.json({ changeOrderId: id, lines });
+});
+
+module.exports = { list, getOne, create, addLine, submit, approve, reject, implement, impact };

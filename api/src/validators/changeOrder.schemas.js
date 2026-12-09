@@ -29,4 +29,18 @@ const addLine = z.object({
   relatedItemId: z.number().int().positive().optional(),
 });
 
-module.exports = { listQuery, createChangeOrder, addLine };
+// an approval comment is optional, and the body can be left out completely
+const approveBody = z
+  .object({ comments: z.string().trim().max(1000, 'Comments must be at most 1000 characters').optional() })
+  .default({});
+
+const rejectMessage = 'A comment is required to reject a change order';
+const rejectBody = z.object({
+  comments: z
+    .string({ error: rejectMessage })
+    .trim()
+    .min(1, rejectMessage)
+    .max(1000, 'Comments must be at most 1000 characters'),
+});
+
+module.exports = { listQuery, createChangeOrder, addLine, approveBody, rejectBody };

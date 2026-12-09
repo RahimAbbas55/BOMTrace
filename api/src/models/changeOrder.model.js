@@ -132,4 +132,74 @@ async function submit(conn, id) {
   await conn.execute('BEGIN plm_pkg.submit_change_order(:id); END;', { id });
 }
 
-module.exports = { list, findById, findLines, findApprovals, create, addLine, submit };
+async function approve(conn, id, approverId, comments) {
+  await conn.execute('BEGIN plm_pkg.approve_change_order(:id, :approver, :comments); END;', {
+    id,
+    approver: approverId,
+    comments: comments ?? null,
+  });
+}
+
+async function reject(conn, id, approverId, comments) {
+  await conn.execute('BEGIN plm_pkg.reject_change_order(:id, :approver, :comments); END;', {
+    id,
+    approver: approverId,
+    comments,
+  });
+}
+
+// applies every line to the BOM and items, all or nothing
+async function implement(conn, id, userId) {
+  await conn.execute('BEGIN plm_pkg.implement_change_order(:id, :userId); END;', { id, userId });
+}
+
+// the report has one row per change line and affected assembly, grouped here per line
+async function impact(conn, id) {
+  const result = await conn.execute(
+    'BEGIN :cur := plm_pkg.impact_report(:id); END;',
+    { id, cur: { dir: oracledb.BIND_OUT, type: oracledb.CURSOR } },
+    asObjects
+  );
+  const cursor = result.outBinds.cur;
+  let rows;
+  try {
+    rows = await cursor.getRows();
+  } finally {
+    await cursor.close();
+  }
+
+  const lines = new Map();
+  rows.forEach((row) => {
+    if (!lines.has(row.CO_ITEM_ID)) {
+      lines.set(row.CO_ITEM_ID, {
+        lineId: row.CO_ITEM_ID,
+        changeType: row.CHANGE_TYPE,
+        changedItemNumber: row.CHANGED_ITEM_NUMBER,
+        changedItemName: row.CHANGED_ITEM_NAME,
+        relatedItemNumber: row.RELATED_ITEM_NUMBER,
+        oldValue: row.OLD_VALUE,
+        newValue: row.NEW_VALUE,
+        affected: [],
+      });
+    }
+    // a line on a top level item, or on a part not in any BOM yet, has nothing above it
+    if (row.AFFECTED_ITEM_ID !== null) {
+      lines.get(row.CO_ITEM_ID).affected.push({
+        itemId: row.AFFECTED_ITEM_ID,
+        itemNumber: row.AFFECTED_ITEM_NUMBER,
+        name: row.AFFECTED_NAME,
+        itemType: row.AFFECTED_TYPE,
+        lifecycleStatus: row.AFFECTED_STATUS,
+        level: row.LVL,
+        totalQty: row.TOTAL_QTY,
+        isTopLevel: row.IS_TOP_LEVEL === 'Y',
+      });
+    }
+  });
+  return [...lines.values()];
+}
+
+module.exports = {
+  list, findById, findLines, findApprovals, create, addLine, submit,
+  approve, reject, implement, impact,
+};
