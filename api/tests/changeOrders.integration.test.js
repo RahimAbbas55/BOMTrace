@@ -7,7 +7,7 @@ const auth = { Authorization: `Bearer ${signToken({ id: 1, role: 'ENGINEER' })}`
 
 async function idOf(number) {
   const row = await withConnection((conn) =>
-    conn.execute('SELECT co_id FROM change_orders WHERE co_number = :number', { number })
+    conn.execute('SELECT co_id FROM change_orders WHERE co_number = :num', { num: number })
   );
   return row.rows[0].CO_ID;
 }

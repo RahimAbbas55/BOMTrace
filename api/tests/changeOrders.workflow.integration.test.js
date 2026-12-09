@@ -10,7 +10,7 @@ let engineer;
 let approver;
 
 async function itemId(conn, number) {
-  const row = await conn.execute('SELECT item_id FROM items WHERE item_number = :number', { number });
+  const row = await conn.execute('SELECT item_id FROM items WHERE item_number = :num', { num: number });
   return row.rows[0].ITEM_ID;
 }
 
