@@ -43,4 +43,14 @@ const login = asyncHandler(async (req, res) => {
   res.json({ user: publicUser(user), token: signToken(user) });
 });
 
-module.exports = { register, login };
+// reads the user again from the database, so a changed role shows up at once
+const me = asyncHandler(async (req, res) => {
+  const user = await userModel.findById(req.db, req.user.id);
+
+  if (!user) {
+    throw new AppError('Invalid or expired token', 401);
+  }
+  res.json({ user: publicUser(user) });
+});
+
+module.exports = { register, login, me };

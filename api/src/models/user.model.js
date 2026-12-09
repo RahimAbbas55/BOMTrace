@@ -33,4 +33,13 @@ async function create(conn, { email, passwordHash, role }) {
   return result.outBinds.id[0];
 }
 
-module.exports = { findByEmail, create };
+async function findById(conn, id) {
+  const result = await conn.execute(
+    'SELECT user_id, email, password_hash, role FROM users WHERE user_id = :id',
+    { id },
+    asObjects
+  );
+  return toUser(result.rows[0]);
+}
+
+module.exports = { findByEmail, findById, create };

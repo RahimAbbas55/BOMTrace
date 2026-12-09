@@ -1,3 +1,5 @@
+const cors = require('cors');
+const env = require('./config/env');
 const express = require('express');
 const helmet = require('helmet');
 const routes = require('./routes');
@@ -8,6 +10,8 @@ const app = express();
 
 // security headers first, so even error responses carry them
 app.use(helmet());
+app.use(cors({ origin: env.corsOrigin }));
+app.use(express.json());
 app.use(express.json());
 
 app.use('/api', routes);

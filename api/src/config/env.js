@@ -23,6 +23,7 @@ if (process.env.JWT_SECRET.length < 32) {
 module.exports = {
   port: process.env.PORT || 3000,
   nodeEnv: process.env.NODE_ENV || 'development',
+  corsOrigin: process.env.CORS_ORIGIN || 'http://localhost:5173',
   db: {
     user: process.env.DB_USER,
     password: process.env.DB_PASSWORD,
